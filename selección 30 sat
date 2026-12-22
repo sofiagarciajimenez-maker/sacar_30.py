@@ -1,0 +1,36 @@
+import re
+import pandas as pd
+import requests
+
+
+CANTIDAD = 30
+NOMBRE_EXCEL = "muestra_30.xlsx"
+
+
+def orden_lanzamiento(sat):
+    codigo = str(sat.get("OBJECT_ID", "")).strip()
+    id_nodo = int(sat.get("NORAD_CAT_ID", 0))
+    m = re.match(r"^(\d{4})-(\d+)", codigo)
+    if m:
+        return (int(m.group(1)), int(m.group(2)), id_nodo)
+    return (0, 0, id_nodo)
+
+url = "https://celestrak.org/NORAD/elements/gp.php?GROUP=starlink&FORMAT=json"
+datos = requests.get(url, timeout=30).json()
+
+ordenados = sorted(datos, key=orden_lanzamiento, reverse=True)
+seleccionados = ordenados[:CANTIDAD]
+
+tabla = []
+for i, sat in enumerate(seleccionados, start=1):
+    tabla.append({
+        "Num": i,
+        "Nombre": sat.get("OBJECT_NAME"),
+        "ID Nodo": int(sat.get("NORAD_CAT_ID")),
+        "Codigo Int'l": sat.get("OBJECT_ID"),
+    })
+
+df = pd.DataFrame(tabla)
+print(df.to_string(index=False))
+df.to_excel(NOMBRE_EXCEL, index=False)
+print("¡Listo! Archivo creado:", NOMBRE_EXCEL)
